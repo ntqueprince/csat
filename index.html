@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>CSAT Report Generator</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg">
+<link rel="stylesheet" href="style.css"><script defer src="worker.bundle.js"></script><script defer src="app.js"></script></head><body>
+<main class="shell start" id="main">
+<div id="status" class="message" role="status" hidden><span id="statusText"></span><progress id="progress" aria-label="Import progress" max="100" hidden></progress><button id="cancel" hidden>Cancel</button></div>
+<section class="panel entry" id="drop">
+<h1><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#234d84"/><path d="M11 28v-7m9 7V16m9 12V10" stroke="white" stroke-width="4.4" stroke-linecap="round"/></svg>CSAT Report Generator</h1>
+<div class="modes" role="group" aria-label="CSAT type">
+<button type="button" id="ticketMode" aria-pressed="true">Ticket CSAT</button>
+<button type="button" id="callingMode" aria-pressed="false">Calling CSAT</button>
+</div>
+<p id="callHelp" hidden>Upload the workbook or paste Raw Data with headers. Then select a process, a TL, or both.</p>
+<div class="entryActions">
+<button id="pasteToggle" type="button" class="primary" aria-controls="pasteForm" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 12h6m-6 4h4"/></svg><span>Paste data</span><small><kbd>Ctrl</kbd> + <kbd>V</kbd></small></button>
+<input id="file" type="file" accept=".xlsx,.xls,.csv" class="sr"><label class="btn" for="file" id="filelabel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Upload file</span><small>XLSX, XLS or CSV</small></label>
+</div>
+<form class="pasteForm" id="pasteForm" hidden><label for="pasteData">Spreadsheet data</label><p id="pasteHelp">Paste rows with column headers. Import starts automatically.</p><textarea id="pasteData" rows="4" placeholder="Paste spreadsheet data here" aria-describedby="pasteHelp" wrap="off" spellcheck="false" required></textarea><button type="submit" class="primary" id="pasteSubmit" hidden>Generate report</button></form>
+<div id="recover"></div><button type="button" class="quiet" id="back" hidden>Back to report</button></section>
+<section class="panel entry tlChoice" id="tlChoice" aria-labelledby="tlHeading" hidden>
+<h2 id="tlHeading" tabindex="-1">Choose a TL</h2>
+<div id="callFilters" hidden>
+<div class="callColumns">
+<section><label for="teamQuery">Team leaders <span id="teamCount"></span></label>
+<input id="teamQuery" type="search" placeholder="Search TL" autocomplete="off">
+<div id="teamList" class="callList"></div></section>
+<section><label for="processQuery">Process <span id="processCount"></span></label>
+<input id="processQuery" type="search" placeholder="Search process" autocomplete="off">
+<div id="processList" class="callList"></div></section>
+</div>
+<p>Select a process for all its agents, or choose specific TLs to narrow the report.</p>
+<button id="callApply" type="button" class="primary" disabled>Show report</button>
+</div>
+<button type="button" id="callBack" hidden>Back to upload</button>
+<div id="tlCards"></div>
+<div class="tlChoiceActions">
+<button class="quiet" id="bothTLs" type="button">Both TLs</button>
+<button class="quiet" id="allTLs" type="button">All TLs</button>
+</div>
+</section>
+<div id="workspace" hidden>
+<section class="panel control" aria-label="Report filters">
+<div class="grid quickFilters">
+<div class="periodField"><label>Period<select id="period"><option value="mtd" selected>MTD</option><option value="yesterday">Yesterday</option><option value="other">Other</option></select></label>
+<select id="otherPeriod" aria-label="Other period" hidden><option value="" disabled selected>Choose a period</option><option value="all">All available data</option><option value="today">Today</option><option value="specific">Specific date</option><option value="days">Multiple dates</option><option value="this">This month</option><option value="last">Last month</option><option value="month">Select month &amp; year</option><option value="months">Multiple months</option><option value="last7">Last 7 days</option><option value="last15">Last 15 days</option><option value="last30">Last 30 days</option><option value="custom">Custom date range</option><option value="until">Till now</option></select>
+<div class="periodShortcuts">
+<button type="button" id="yesterday" aria-pressed="false">Yesterday</button>
+<button type="button" id="mtd" aria-pressed="true" title="Month to date">MTD</button>
+</div></div>
+<div class="field" id="pick-tl"></div>
+<label class="targetField" title="CSAT must be strictly above this percentage">Target (+%)
+<input id="target" type="number" value="90" min="0" max="100" step="0.01" inputmode="decimal" required aria-describedby="targetHint">
+<span id="targetHint" hidden></span></label>
+<div class="quickActions"><button id="copyImage" class="primary" data-export><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></svg>Copy image</button><button id="more" aria-controls="options" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>More options</button>
+<button type="button" id="quickClear" aria-label="Clear data and start over" title="Clear data and start over">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v6h-6"/><path d="M21 10a9 9 0 1 0-1.6 7.2"/></svg>
+</button></div>
+</div>
+<div class="extras" id="periodFields"></div>
+<div id="options" hidden>
+<div class="sourceRow"><div class="filecontent"><strong id="filename"></strong><span id="filemeta"></span></div><button id="replace">Change data</button><button id="clear">Clear data</button><button id="demo">Try demo</button></div>
+<div class="controlTop"><h2>Report filters</h2><button class="quiet" id="reset">Reset filters</button></div>
+<div class="grid extraGrid"><div class="field" id="pick-agent"></div><div class="field" id="pick-process"></div>
+<label>Group by<select id="group"><option value="agent">Agent</option><option value="tl">TL</option><option value="manager">Manager</option><option value="date">Date</option><option value="month">Month</option><option value="process">Process</option><option value="sub">Subprocess</option><option value="overall">Overall Summary</option></select></label>
+<div id="sheetHome"><label id="sheetRow">Worksheet<select id="sheet" aria-label="Worksheet" disabled><option>No file selected</option></select></label></div>
+<label>Reporting date column<select id="dateCol"><option value="date">Date</option></select></label></div>
+<details class="advanced"><summary>Advanced settings</summary><div class="grid extraGrid"><div class="field" id="pick-manager"></div><div class="field" id="pick-sub"></div><div class="field" id="pick-feedback"></div></div><div class="settings"><label><input id="rank" type="checkbox"> Show rank</label><label><input id="breakdown" type="checkbox"> Expand TL → Agent</label></div></details>
+<div class="exports"><button id="png" data-export>Download PNG</button><button id="xlsx" data-export>Excel</button><button id="pdf" data-export>PDF</button><button id="print" data-export>Print</button><button id="copy" data-export>Copy table</button><button id="whats" data-export>WhatsApp text</button>
+<label class="autoCopy"><input type="checkbox" id="autoCopy" checked> Auto-copy image</label></div>
+<div class="metrics" aria-label="Report metrics"><div><span>Good</span><strong id="good">—</strong></div><div><span>Bad</span><strong id="bad">—</strong></div><div><span>Total feedback</span><strong id="total">—</strong></div><div class="metricAccent"><span>CSAT</span><strong id="csat">—</strong></div></div>
+<details class="panel section" id="compare"><summary>Combine reports <span id="compareCount"></span></summary><p>Save the current report, change the period or filters, then export both together.</p><div class="inline"><button id="pin" data-export>Save current report</button><button id="unpin" hidden>Remove saved report</button><label>Image layout<select id="layout"><option value="side">Side by side</option><option value="stack">Vertical</option></select></label></div><div id="compareView"></div></details>
+<details class="panel section"><summary>Data validation</summary><div id="validation">Upload a workbook to see excluded and invalid records.</div></details>
+<input class="search" id="search" type="search" placeholder="Find in report" aria-label="Find in report">
+</div></section>
+<section class="panel report" aria-label="Generated report"><div class="reportTop"><div><label class="sr" for="title">Report title</label><input class="title" id="title" value="CSAT Performance Report" maxlength="140"><div class="reportInfo"><p id="range">No data loaded</p><button type="button" id="callReset" title="Choose TL and process again using the same data" hidden>Reset TL &amp; Process</button><button id="copyBad" hidden>Copy Bad IDs</button><label id="callTargetSwitch" hidden><input id="callTargetEnabled" type="checkbox" role="switch" autocomplete="off"> Target</label><span id="copyStatus" role="status"></span></div>
+<label class="editTarget">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1z"/></svg>
+Edit target <span id="targetValue">90+%</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+<select id="editTarget" aria-label="Edit target percentage"></select></label></div></div>
+<details id="ticketPreview" hidden><summary>View Bad Ticket IDs</summary><pre id="ticketList"></pre></details>
+<div id="empty" class="empty"><strong>No data loaded</strong><p>Choose a file, paste spreadsheet data, or try the demo.</p><button id="latest" hidden>Use latest available date</button></div>
+<div class="tableWrap" id="tableWrap" hidden><table id="mainTable"><thead id="thead"></thead><tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
+<div class="pagination" id="pager" hidden><span id="pageinfo"></span><button id="prev">Previous</button><button id="next">Next</button></div>
+</section>
+</div>
+</main><div id="printOnly" aria-hidden="true"></div></body></html>
